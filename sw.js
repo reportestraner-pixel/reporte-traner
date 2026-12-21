@@ -1,5 +1,5 @@
 // Guarda la "cáscara" de la app para que abra rápido; el formulario siempre se carga en línea.
-const CACHE = 'reporte-traner-v1';
+const CACHE = 'reporte-traner-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

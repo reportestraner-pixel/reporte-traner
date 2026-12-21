@@ -28,6 +28,50 @@
   const net = () => document.body.classList.toggle('offline', !navigator.onLine);
   addEventListener('online', () => { net(); document.getElementById('app').src = document.getElementById('app').src; });
   addEventListener('offline', net); net();
+
+  /* Copia permanente de lo que se llena en la app (textos, fotos y firmas).
+     La app de Google corre dentro de este marco y le envía su información;
+     aquí se guarda en el almacenamiento propio de la app instalada. */
+  const app = document.getElementById('app');
+  let dbp = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise(ok => {
+      try {
+        const r = indexedDB.open('reporte_traner_app', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); r.onblocked = () => ok(null);
+      } catch (_) { ok(null); }
+    });
+    return dbp;
+  }
+  async function get(k) { const d = await db(); if (!d) return null;
+    return new Promise(ok => { try { const q = d.transaction('kv', 'readonly').objectStore('kv').get(k);
+      q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); } catch (_) { ok(null); } }); }
+  async function set(k, v) { const d = await db(); if (!d) return false;
+    return new Promise(ok => { try { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k);
+      t.oncomplete = () => ok(true); t.onerror = t.onabort = () => ok(false); } catch (_) { ok(false); } }); }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) {}
+
+  // Solo se aceptan mensajes del formulario de Google que corre dentro de este marco.
+  function esDeLaApp(e) {
+    let host = '';
+    try { host = new URL(e.origin).hostname; } catch (_) { return false; }
+    if (!/\.googleusercontent\.com$/.test(host) && host !== 'script.google.com') return false;
+    try { return e.source === app.contentWindow || e.source.parent === app.contentWindow; } catch (_) { return false; }
+  }
+  addEventListener('message', async e => {
+    const m = e.data;
+    if (!m || typeof m !== 'object' || !m.rt || !esDeLaApp(e)) return;
+    if (m.rt === 'save') {
+      const prev = (await get('estado')) || {};
+      await set('estado', { ts: m.ts || Date.now(), textos: m.textos || prev.textos || null,
+                            medios: m.medios !== undefined ? m.medios : (prev.medios || null) });
+    } else if (m.rt === 'load') {
+      const est = (await get('estado')) || {};
+      e.source.postMessage({ rt: 'data', ts: est.ts || 0, textos: est.textos || null, medios: est.medios || null }, e.origin);
+    }
+  });
 </script>
 </body>
 </html>
