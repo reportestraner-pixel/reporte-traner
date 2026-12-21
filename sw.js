@@ -1,6 +1,6 @@
-// Guarda la "cáscara" de la app para que abra rápido; el formulario siempre se carga en línea.
-const CACHE = 'reporte-traner-v2';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+// Guarda la app para que abra rápido y aun sin señal; siempre intenta primero la versión más nueva.
+const CACHE = 'reporte-traner-v3';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
@@ -14,6 +14,10 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (url.origin !== location.origin) return; // Google Apps Script va directo a internet
-  e.respondWith(fetch(e.request).catch(() => caches.match(e.request).then(r => r || caches.match('./'))));
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return; // el envío a Google va directo a internet
+  e.respondWith(
+    fetch(e.request)
+      .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
+      .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
+  );
 });
